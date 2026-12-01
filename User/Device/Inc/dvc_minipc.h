@@ -17,6 +17,7 @@
 #include <string.h>
 #include "main.h"
 #include "drv_usb.h"
+#include "dvc_sync.h"
 #include "dvc_imu.h"
 #include "dvc_external_imu.h"
 #include "dvc_supercap.h"
@@ -255,8 +256,8 @@ struct Struct_MiniPC_Tx_Data
     uint8_t mode;       // 0: 空闲, 1: 自瞄, 2: 小符, 3: 大符  哨兵不开符状态下全为1
     uint8_t self_color; // 0:红方 1：蓝方 2：中立方 3：紫方
     float q[4];         // wxyz顺序
-    // uint32_t imu_trigger_cnt;    // 该四元数对应的IMU帧号，从1开始递增
-    // uint32_t imu_timestamp_us;   // 该帧接收时间戳，上电起算，uint32_t自然回绕
+    uint32_t imu_trigger_cnt;    // 该四元数对应的IMU帧号，从1开始递增
+    uint32_t imu_timestamp_us;   // 该帧接收时间戳，上电起算，uint32_t自然回绕
     float yaw;
     float yaw_vel;
     float pitch;
@@ -455,6 +456,8 @@ public:
     Enum_MiniPC_Self_Color Get_Self_Color();
     Class_IMU *IMU;
     Class_External_IMU *External_IMU;
+    //硬触发同步IMU指针(由交互层绑定, 未绑定时时间戳字段填0)
+    Class_Sync *Sync_IMU = nullptr;
 
     Class_Referee *Referee;
     Class_Supercap *Supercap;

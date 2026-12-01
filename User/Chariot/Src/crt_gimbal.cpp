@@ -285,15 +285,15 @@ void Class_Gimbal::Init()
     // Motor_Pitch.Init(&hfdcan1, DJI_Motor_ID_0x206, DJI_Motor_Control_Method_ANGLE);
     // Motor_Pitch_LESO.Init(0.08, 20.0, 1.0, Observe_Motor_Omega, Motor_GM6020, 0.002f);
 
-    Motor_Pitch.PID_Angle.Init(1.0f, 0.0f, 0.0f, 0.0f, 2.0f, 15.0f);
-    Motor_Pitch.PID_Omega.Init(130.0f, 0.f, 0.0f, 0.0f, 2048.0f, 2048.0f);
+    Motor_Pitch.PID_Angle.Init(0.2f, 1.5f, 0.0f, 0.0f, 4.0f, 10.0f);
+    Motor_Pitch.PID_Omega.Init(380.0f, 0.f, 0.0f, 0.0f, 2048.0f, 2048.0f);
     Motor_Pitch.Init(&hfdcan1, DM_Motor_ID_0x02, DM_Motor_Control_Method_MIT_TORQUE, 0.0f, 30.0f, 7.0f);
 
     // Motor_Pitch.Set_Motor_Parameters(0.0f, 0.0f, 0.0f, 0.0f);
     Motor_Yaw.Set_Motor_Parameters(0.016f, 0.0f, 0.0f, 0.0f);
     Motor_Pitch.Set_Motor_Parameters(0.014f, 0.0f, 0.0f, 0.0f);
 
-    Motor_Roll.Init(&hfdcan1, DM_Motor_ID_0x01, DM_Motor_Control_Method_POSITION_OMEGA, PI);
+    Motor_Roll.Init(&hfdcan2, DM_Motor_ID_0x01, DM_Motor_Control_Method_POSITION_OMEGA, PI);
     Motor_Roll.Set_Target_Omega(0.0f);
 
     // 2027基类的在线回调按DM_Motor_Control_Status选择使能/失能帧, 该状态默认DISABLE且无人置位,

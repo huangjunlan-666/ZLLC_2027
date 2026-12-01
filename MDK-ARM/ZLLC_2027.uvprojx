@@ -476,6 +476,11 @@
               <FilePath>..\User\Device\Src\dvc_external_imu.cpp</FilePath>
             </File>
             <File>
+              <FileName>dvc_sync.cpp</FileName>
+              <FileType>8</FileType>
+              <FilePath>..\User\Device\Src\dvc_sync.cpp</FilePath>
+            </File>
+            <File>
               <FileName>dvc_performance.cpp</FileName>
               <FileType>8</FileType>
               <FilePath>..\User\Device\Src\dvc_performance.cpp</FilePath>

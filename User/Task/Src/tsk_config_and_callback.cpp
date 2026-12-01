@@ -38,6 +38,7 @@
 #include "tsk_config_and_callback.h"
 #include "drv_bsp-boarda.h"
 #include "drv_tim.h"
+#include "tim.h"
 #include "dvc_boardc_bmi088.h"
 #include "dvc_dmmotor.h"
 #include "ita_chariot.h"
@@ -299,6 +300,14 @@ void Gimbal_Device_CAN2_Callback(Struct_CAN_Rx_Buffer *CAN_RxMessage)
         case(0x202):
         {
             chariot.Booster.Motor_Driver.CAN_RxCpltCallback(CAN_RxMessage->Data);
+            break;
+        }
+        //Roll电机挪至CAN2, 降低CAN1负载
+        case(0x11):
+        case(0x101):
+        case(0x01):
+        {
+            chariot.Gimbal.Motor_Roll.CAN_RxCpltCallback(CAN_RxMessage->Data);
             break;
         }
 
@@ -767,6 +776,42 @@ void Task1ms_Alive_Callback(uint32_t elapsedMs, uint8_t runModuleScan)
 }
 
 /**
+ * @brief TIM2更新中断(200Hz)回调: 累加相机触发周期数
+ * @note 相机硬触发只在云台板实现, 底盘不使用
+ */
+void Task5ms_TIM2_Callback()
+{
+#ifdef GIMBAL
+    chariot.Gimbal.Boardc_BMI.TrigTimer_Callback();
+#endif
+}
+
+/**
+ * @brief 相机line2回传中断入口: 记录该帧的硬件时间戳
+ * @note 相机line2接PA0, 由 EXTI0_IRQHandler -> HAL_GPIO_EXTI_Callback 调用
+ */
+void Task_Camera_BackTrig_Callback()
+{
+#ifdef GIMBAL
+    chariot.Gimbal.Boardc_BMI.BackTrig_Callback(&htim2);
+#endif
+}
+
+/**
+ * @brief GPIO外部中断回调
+ * @note PA0: 相机line2回传, 读TIM2计数器还原帧时间戳
+ */
+extern "C" void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+#ifdef GIMBAL
+    if (GPIO_Pin == GPIO_PIN_0)
+    {
+        Task_Camera_BackTrig_Callback();
+    }
+#endif
+}
+
+/**
  * @brief 初始化任务
  *
  */
@@ -840,6 +885,13 @@ extern "C" void Task_Init()
     /********************************* 交互层初始化 *********************************/
 
     chariot.Init(0.0);
+
+    /********************************* 相机硬触发时基 *********************************/
+#ifdef GIMBAL
+    /* TIM2 200Hz周期PWM输出相机触发, 更新中断累加周期数供时间戳还原 */
+    TIM_Init(&htim2, Task5ms_TIM2_Callback);
+    chariot.Gimbal.Boardc_BMI.Start(&htim2, TIM_CHANNEL_3);
+#endif
 
     // FreeRTOS_Start()由main在初始化完成后调用。
 }

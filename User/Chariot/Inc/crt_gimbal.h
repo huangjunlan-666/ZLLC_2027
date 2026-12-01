@@ -20,6 +20,7 @@
 #include "dvc_imu.h"
 #include "dvc_lkmotor.h"
 #include "dvc_dmmotor.h"
+#include "dvc_sync.h"
 #include "alg_LESO.h"
 
 /* Exported macros -----------------------------------------------------------*/
@@ -408,8 +409,8 @@ class Class_Gimbal
 {
 public:
 
-    //imu对象
-    Class_IMU Boardc_BMI;
+    //imu对象(硬触发同步版: 在IMU基础上叠加相机触发时基与未滤波四元数)
+    Class_Sync Boardc_BMI;
 
     Class_External_IMU External_IMU;
 

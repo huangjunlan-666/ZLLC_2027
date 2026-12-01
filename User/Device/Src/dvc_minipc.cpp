@@ -171,12 +171,18 @@ void Class_MiniPC::Output()
   Data_MCU_To_NUC.q[2] = arm_cos_f32(Roll_rad / 2.0f) * arm_sin_f32(Pitch_rad / 2.0f) * arm_cos_f32(Yaw_rad / 2.0f) + arm_sin_f32(Roll_rad / 2.0f) * arm_cos_f32(Pitch_rad / 2.0f) * arm_sin_f32(Yaw_rad / 2.0f);
   Data_MCU_To_NUC.q[3] = arm_cos_f32(Roll_rad / 2.0f) * arm_cos_f32(Pitch_rad / 2.0f) * arm_sin_f32(Yaw_rad / 2.0f) - arm_sin_f32(Roll_rad / 2.0f) * arm_sin_f32(Pitch_rad / 2.0f) * arm_cos_f32(Yaw_rad / 2.0f);
 
-  // 本次同步添加的EKF四元数与时间戳, 暂时停用
-  // Struct_IMU_Trigger imu_data;
-  // External_IMU->Get_Trigger_Data(&imu_data);
-  // memcpy(Data_MCU_To_NUC.q, imu_data.q, sizeof(Data_MCU_To_NUC.q));
-  // Data_MCU_To_NUC.imu_trigger_cnt  = imu_data.Trigger_Cnt;
-  // Data_MCU_To_NUC.imu_timestamp_us = imu_data.Timestamp_us;
+  // 硬触发同步数据: 板载IMU帧号与采样时间戳, 供上位机做图像-IMU时间对齐
+  if (Sync_IMU != nullptr)
+  {
+      const Sync_IMU_Data_t sync_data = Sync_IMU->IMU_read();
+      Data_MCU_To_NUC.imu_trigger_cnt  = sync_data.frame_cnt;
+      Data_MCU_To_NUC.imu_timestamp_us = (uint32_t)sync_data.imu_sample_us;
+  }
+  else
+  {
+      Data_MCU_To_NUC.imu_trigger_cnt  = 0U;
+      Data_MCU_To_NUC.imu_timestamp_us = 0U;
+  }
 
   // //发送自瞄的数据
   // Data_MCU_To_NUC_Aimmer.tmode = 1;
