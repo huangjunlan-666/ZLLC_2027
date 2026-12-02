@@ -147,11 +147,11 @@ void Class_Tricycle_Chassis::Speed_Resolution()
             //底盘失能 轮组无力
             for (int i = 0; i < 4; i++)
             {
-                Motor_Wheel[i].Set_DJI_Motor_Control_Method(DJI_Motor_Control_Method_OMEGA);
+                //Motor_Wheel[i].Set_DJI_Motor_Control_Method(DJI_Motor_Control_Method_OMEGA);
                 Motor_Wheel[i].PID_Angle.Set_Integral_Error(0.0f);
                 Motor_Wheel[i].Set_Target_Omega_Radian(0.0f);
                 Motor_Wheel[i].Set_Out(0.0f);
-                Motor_Wheel[i].TIM_PID_PeriodElapsedCallback();
+               // Motor_Wheel[i].TIM_PID_PeriodElapsedCallback();
             }            
         }
         break;
@@ -199,10 +199,10 @@ void Class_Tricycle_Chassis::Speed_Resolution()
             Motor_Wheel[2].Set_Target_Omega_Radian(-motor3_temp_rad * M3508_REDUCTION_RATIO);
             Motor_Wheel[3].Set_Target_Omega_Radian(motor4_temp_rad * M3508_REDUCTION_RATIO);
 
-            for(int i=0;i<4;i++)
-            {
-                Motor_Wheel[i].TIM_PID_PeriodElapsedCallback();
-            }
+            // for(int i=0;i<4;i++)
+            // {
+            //     Motor_Wheel[i].TIM_PID_PeriodElapsedCallback();
+            // }
         }
         break;
         case (Chassis_Control_Type_SPIN) :
@@ -243,10 +243,10 @@ void Class_Tricycle_Chassis::Speed_Resolution()
             Motor_Wheel[2].Set_Target_Omega_Radian(-motor3_temp_rad * M3508_REDUCTION_RATIO);
             Motor_Wheel[3].Set_Target_Omega_Radian(motor4_temp_rad * M3508_REDUCTION_RATIO);
 
-            for(int i=0;i<4;i++)
-            {
-                Motor_Wheel[i].TIM_PID_PeriodElapsedCallback();
-            }
+            // for(int i=0;i<4;i++)
+            // {
+            //     Motor_Wheel[i].TIM_PID_PeriodElapsedCallback();
+            // }
         }
         break;
     }

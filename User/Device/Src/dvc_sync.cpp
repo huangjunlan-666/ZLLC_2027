@@ -45,6 +45,13 @@ void Class_Sync::Start(TIM_HandleTypeDef *trig_htim, uint32_t channel)
     Unfiltered_Update_Flag = 0U;
     nCycles_trig_timer = 0U;
 
+    /* 与触发同时起跑: IMU帧号与采样时间戳一并归零, 上位机看到的计数从0开始 */
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    Unfiltered_Frame_Cnt = 0U;
+    Unfiltered_Imu_Timestamp_us = 0ULL;
+    __set_PRIMASK(primask);
+
     /* 240MHz / 240 = 1MHz, 1个计数 = 1us; 周期5ms即200Hz, 脉宽1ms */
     __HAL_TIM_SET_PRESCALER(trig_htim, CAM_TRIG_TIM_PRESCALER);
     __HAL_TIM_SET_AUTORELOAD(trig_htim, CAM_TRIG_TIM_PERIOD);
@@ -54,9 +61,51 @@ void Class_Sync::Start(TIM_HandleTypeDef *trig_htim, uint32_t channel)
     HAL_TIM_PWM_Start(trig_htim, channel);
     /* 更新中断用于累加触发周期数, 与PWM同源 */
     __HAL_TIM_ENABLE_IT(trig_htim, TIM_IT_UPDATE);
+
+    Trig_HTIM = trig_htim;
+    Trig_Channel = channel;
+    Trigger_Enabled = 1U;
 }
 
-#if 0   // 暂不启用: 由上位机相机就绪信号控制启停
+void Class_Sync::Set_Trigger_Timer(TIM_HandleTypeDef *trig_htim, uint32_t channel)
+{
+    if (trig_htim == nullptr)
+    {
+        return;
+    }
+
+    Trig_HTIM = trig_htim;
+    Trig_Channel = channel;
+
+    /* 上电默认禁止触发: 通道输出使能但占空比为0, PA2稳定拉低, 不输出脉冲 */
+    __HAL_TIM_SET_PRESCALER(trig_htim, CAM_TRIG_TIM_PRESCALER);
+    __HAL_TIM_SET_AUTORELOAD(trig_htim, CAM_TRIG_TIM_PERIOD);
+    __HAL_TIM_SET_COUNTER(trig_htim, 0U);
+    __HAL_TIM_SET_COMPARE(trig_htim, channel, 0U);
+    HAL_TIM_PWM_Start(trig_htim, channel);
+    __HAL_TIM_DISABLE_IT(trig_htim, TIM_IT_UPDATE);
+
+    Trigger_Enabled = 0U;
+}
+
+void Class_Sync::Set_Trigger_Enable(uint8_t Enable)
+{
+    /* 未绑定定时器, 或状态没有变化时不做处理 */
+    if ((Trig_HTIM == nullptr) || ((Enable != 0U) == (Trigger_Enabled != 0U)))
+    {
+        return;
+    }
+
+    if (Enable != 0U)
+    {
+        Start(Trig_HTIM, Trig_Channel);
+    }
+    else
+    {
+        Stop(Trig_HTIM, Trig_Channel);
+    }
+}
+
 void Class_Sync::Stop(TIM_HandleTypeDef *trig_htim, uint32_t channel)
 {
     if (trig_htim == nullptr)
@@ -64,8 +113,8 @@ void Class_Sync::Stop(TIM_HandleTypeDef *trig_htim, uint32_t channel)
         return;
     }
 
-    /* 先停PWM与更新中断, 再清零时基, 避免清零过程中中断又累加 */
-    HAL_TIM_PWM_Stop(trig_htim, channel);
+    /* 不关闭通道输出, 只把占空比设为0, 让PA2保持拉低, 避免引脚悬空被相机误判为触发 */
+    __HAL_TIM_SET_COMPARE(trig_htim, channel, 0U);
     __HAL_TIM_DISABLE_IT(trig_htim, TIM_IT_UPDATE);
     __HAL_TIM_SET_COUNTER(trig_htim, 0U);
 
@@ -75,8 +124,9 @@ void Class_Sync::Stop(TIM_HandleTypeDef *trig_htim, uint32_t channel)
     Unfiltered_Timestamp_us = 0ULL;
     Unfiltered_Update_Flag = 0U;
     __set_PRIMASK(primask);
+
+    Trigger_Enabled = 0U;
 }
-#endif   /* #if 0 暂不启用: Stop() */
 
 void Class_Sync::BackTrig_Callback(TIM_HandleTypeDef *trig_htim)
 {

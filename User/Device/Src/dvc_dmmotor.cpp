@@ -246,6 +246,22 @@ void Class_DM_Motor::Set_Target_Angle(float __Target_Angle)
     Target_Angle = __Target_Angle;
 }
 
+void Class_DM_Motor::Slew_To_Target_Angle(float __Target_Angle, float __Max_Step)
+{
+    float __Delta = __Target_Angle - Target_Angle;
+
+    if (__Delta > __Max_Step)
+    {
+        __Delta = __Max_Step;
+    }
+    else if (__Delta < -__Max_Step)
+    {
+        __Delta = -__Max_Step;
+    }
+
+    Target_Angle += __Delta;
+}
+
 void Class_DM_Motor::Set_Target_Omega(float __Target_Omega)
 {
     Target_Omega = __Target_Omega;

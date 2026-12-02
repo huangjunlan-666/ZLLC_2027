@@ -50,7 +50,7 @@
 #define Reference_Radian  (Reference_Angle * PI / 180.f)
 
 //遥控器选择
-//#define USE_VT13
+//#define USE_VT13 
 //#define USE_DR16
 #define USE_FS_i6X
 

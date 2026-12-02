@@ -263,8 +263,8 @@ void Gimbal_Device_CAN1_Callback(Struct_CAN_Rx_Buffer *CAN_RxMessage)
         //     chariot.Gimbal.Motor_Pitch.CAN_RxCpltCallback(CAN_RxMessage->Data);
         //     break;
         // }
-        case(0x11):
-        case(0x01):
+        case(0x14):
+        case(0x04):
         {
             chariot.Gimbal.Motor_Roll.CAN_RxCpltCallback(CAN_RxMessage->Data);
             break;
@@ -303,9 +303,10 @@ void Gimbal_Device_CAN2_Callback(Struct_CAN_Rx_Buffer *CAN_RxMessage)
             break;
         }
         //Roll电机挪至CAN2, 降低CAN1负载
-        case(0x11):
-        case(0x101):
-        case(0x01):
+        case(0x10): 
+        case(0x14):
+        case(0x104):
+        case(0x04):
         {
             chariot.Gimbal.Motor_Roll.CAN_RxCpltCallback(CAN_RxMessage->Data);
             break;
@@ -620,6 +621,8 @@ void Task100us_TIM4_Callback()
     }
 #elif defined(GIMBAL)
     chariot.Gimbal.Boardc_BMI.TIM_Calculate_PeriodElapsedCallback();
+    /* 相机硬触发: 上位机 Sentry_Cmd bit1(掩码0x2) 为1才输出触发脉冲, 上电默认0 */
+    chariot.Gimbal.Boardc_BMI.Set_Trigger_Enable((chariot.MiniPC.Get_Sentry_Cmd() & 0x02U) ? 1U : 0U);
     if (xQueue_IMU_Snapshot != NULL)
     {
         Struct_IMU_Snapshot snapshot;
@@ -890,7 +893,8 @@ extern "C" void Task_Init()
 #ifdef GIMBAL
     /* TIM2 200Hz周期PWM输出相机触发, 更新中断累加周期数供时间戳还原 */
     TIM_Init(&htim2, Task5ms_TIM2_Callback);
-    chariot.Gimbal.Boardc_BMI.Start(&htim2, TIM_CHANNEL_3);
+    /* 只绑定, 实际启停由上位机 Sentry_Cmd bit1(0x2) 控制, 上电默认不触发 */
+    chariot.Gimbal.Boardc_BMI.Set_Trigger_Timer(&htim2, TIM_CHANNEL_3);
 #endif
 
     // FreeRTOS_Start()由main在初始化完成后调用。

@@ -174,6 +174,8 @@ public:
     void Set_MIT_K_P(float __MIT_K_P);
     void Set_MIT_K_D(float __MIT_K_D);
     void Set_Target_Angle(float __Target_Angle);
+    // 目标角以每个周期最多 __Max_Step 的步长逼近 __Target_Angle, 用于限制机构运动速度
+    void Slew_To_Target_Angle(float __Target_Angle, float __Max_Step);
     void Set_Target_Omega(float __Target_Omega);
     void Set_Target_Torque(float __Target_Torque);
 

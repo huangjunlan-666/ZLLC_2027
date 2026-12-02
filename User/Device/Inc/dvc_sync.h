@@ -52,14 +52,26 @@ public:
      */
     void Start(TIM_HandleTypeDef *trig_htim, uint32_t channel);
 
-#if 0   // 暂不启用: 由上位机相机就绪信号控制启停
+    /**
+     * @brief 绑定触发定时器句柄, 并把输出配成"不触发"状态(占空比0, 引脚拉低), 上电默认不触发
+     * @param trig_htim 触发定时器句柄(TIM2)
+     * @param channel   触发输出通道(TIM_CHANNEL_3, PA2)
+     */
+    void Set_Trigger_Timer(TIM_HandleTypeDef *trig_htim, uint32_t channel);
+
+    /**
+     * @brief 使能/禁止相机硬触发输出, 上电默认禁止
+     * @param Enable 0:停止输出触发脉冲(相机不硬触发) 1:输出
+     * @note 由上位机 Sentry_Cmd bit1(0x2) 控制
+     */
+    void Set_Trigger_Enable(uint8_t Enable);
+
     /**
      * @brief 停止相机硬触发: 关闭PWM输出与更新中断, 清零时基与时间戳
      * @param trig_htim 触发定时器句柄(TIM2)
      * @param channel   触发输出通道(TIM_CHANNEL_3, PA2)
      */
     void Stop(TIM_HandleTypeDef *trig_htim, uint32_t channel);
-#endif
 
     /**
      * @brief 相机 line2 回传中断入口, 记录该帧的硬件时间戳
@@ -98,6 +110,11 @@ protected:
     volatile uint32_t nCycles_trig_timer;
     volatile uint64_t Unfiltered_Imu_Timestamp_us;
     volatile uint32_t Unfiltered_Frame_Cnt;
+
+    // 触发定时器绑定与当前启停状态
+    TIM_HandleTypeDef *Trig_HTIM = nullptr;
+    uint32_t Trig_Channel = 0U;
+    uint8_t Trigger_Enabled = 0U;
 
     void Unfiltered_Quaternion_Update(float dt);
 };

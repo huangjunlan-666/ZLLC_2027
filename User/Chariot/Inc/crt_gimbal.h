@@ -32,7 +32,7 @@
 #define YAW_ENCODER_OFFSET  3400
 #define MAIN_YAW_ENCODER_OFFSET 2048
 //大Yaw遥控回正
- #define MAIN_YAW_ALIGN_ENCODER_ANGLE  (-17.6058655f)
+ #define MAIN_YAW_ALIGN_ENCODER_ANGLE  (-18.0058655f)
 //编码器角与IMU角旋转方向是否一致: 实测回正时转向反了就改成 -1.0f
 #define MAIN_YAW_IMU_ENCODER_SAME_DIR (+1.0f)
 #define MAIN_YAW_FOLD_ANGLE (25.2799263f)
@@ -43,8 +43,9 @@
 #define LOCK_ROLL 0.0f  //得测
 //#define ROLL_VERTICAL -2.6651f   //实测: 垂直姿态下Roll电机的绝对角(rad), 编码器未做零点校准前以此为准
 //#define FOLD_ROLL -1.7349f //实测: 垂直->水平(折叠) 的Roll角增量, rad; 3.5097-2.4968, 方向为正
-#define ROLL_VERTICAL 3.5555555555f   //实测: 垂直姿态下Roll电机的绝对角(rad), 编码器未做零点校准前以此为准 
-#define FOLD_ROLL -1.67f //实测: 垂直->水平(折叠) 的Roll角增量, rad; 3.5097-2.4968, 方向为正
+//#define ROLL_VERTICAL 3.6f   //实测: 垂直姿态下Roll电机的绝对角(rad), 编码器未做零点校准前以此为准
+#define ROLL_VERTICAL 3.5866785
+#define FOLD_ROLL -1.74721873f //实测: 垂直->水平(折叠) 的Roll角增量, rad; 3.5097-2.4968, 方向为正
 /**
  * @brief 云台控制类型
  *
@@ -127,6 +128,8 @@ protected:
 
     Enum_DM_Motor_Control_Alg DM_Motor_Control_Alg = DM_PID_Omega;
     bool Torque_Only = true;
+    // 位置反馈坐标偏移: Pitch保持[0, 2PI]故为PI; Roll置0后反馈与下发目标同为±Angle_Max
+    float Angle_Feedback_Offset = PI;
     float J = 0.0f;
     float B = 0.0f;
     float Mgl = 0.0f;

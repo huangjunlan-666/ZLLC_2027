@@ -22,7 +22,7 @@
 /* Private function declarations ---------------------------------------------*/
 
 /* Function prototypes -------------------------------------------------------*/
-#define LOCK_Omega 5.0f
+#define LOCK_Omega 0.0f
 
 void Class_DM_Motor_J4310::Init(FDCAN_HandleTypeDef *hcan, Enum_DM_Motor_ID __CAN_ID,
                                 Enum_DM_Motor_Control_Method __Control_Method,
@@ -40,6 +40,7 @@ void Class_DM_Motor_J4310::Init(FDCAN_HandleTypeDef *hcan, Enum_DM_Motor_ID __CA
 {
     Class_DM_Motor::Init(hcan, __CAN_ID, __Control_Method,
                          20.94359f, 7.0f, __Angle_Max);
+    Angle_Feedback_Offset = 0.0f;   // Roll的位置反馈直接用±Angle_Max, 便于和下发目标一一对应
     Torque_Only = (__Control_Method == DM_Motor_Control_Method_MIT_TORQUE);
 }
 
@@ -57,7 +58,9 @@ void Class_DM_Motor_J4310::Data_Process(uint8_t *Rx_Data)
 
     Data.CAN_ID = Rx_Data[0] & 0x0f;
     Data.ErrorCode = static_cast<Enum_DM_Motor_ErrorCode>(Rx_Data[0] >> 4);
-    Data.Now_Angle = (float)tmp_position / 65536.0f * 2.0f * PI;
+    // 位置按电机端PMAX(Angle_Max)线性还原, 与Pack_Control_Frame的发送坐标一致
+    // Pitch(Angle_Max=PI)再加PI偏移, 保持原来的[0, 2PI]坐标; Roll偏移为0, 即±Angle_Max
+    Data.Now_Angle = Math_Int_To_Float(tmp_position, 0, (1 << 16) - 1, -Angle_Max, Angle_Max) + Angle_Feedback_Offset;
     Data.Now_Omega = Math_Int_To_Float(tmp_omega, 0, (1 << 12) - 1, -Omega_Max, Omega_Max);
     Data.Now_Torque = Math_Int_To_Float(tmp_torque, 0, (1 << 12) - 1, -Torque_Max, Torque_Max);
     Data.Now_MOS_Temperature = Rx_Data[6] + CELSIUS_TO_KELVIN;
@@ -105,6 +108,13 @@ void Class_DM_Motor_J4310::TIM_PID_PeriodElapsedCallback()
     {
         Output_Angle = Target_Angle;
         Output_Omega = Target_Omega;
+    }
+    else if (DM_Motor_Control_Method == DM_Motor_Control_Method_MIT_POSITION)
+    {
+        // MIT位置模式: 位置环在电机内部闭环, MCU只负责把目标角/目标速度/前馈力矩打包下发
+        Output_Angle = Target_Angle;
+        Output_Omega = Target_Omega;
+        Output_Torque = Target_Torque;
     }
     else
     {
@@ -265,7 +275,7 @@ void Class_Gimbal::Init()
     Motor_Yaw.PID_Angle.Init(0.3f, 0.0f, 0.0f, 0.012f, 10, 10);
     //Kp给大容易因为大小Yaw联动的噪声出问题，达不到理想的想要，用大Ki补偿误差，还有Ki对抖动不敏感（积分，相位延迟）强制补偿掉，也可以尝试LESO，但他可能对噪声敏感一些（重在抗扰动）
     //Ki太大对阶跃信号抖动滞后，不用了
-    Motor_Yaw.PID_Omega.Init(1300.0f, 500.0f, 0.0f, 0.0f, Motor_Yaw.Get_Output_Max(), Motor_Yaw.Get_Output_Max());
+    Motor_Yaw.PID_Omega.Init(4000.0f, 500.0f, 0.0f, 0.0f, Motor_Yaw.Get_Output_Max(), Motor_Yaw.Get_Output_Max());
     Motor_Yaw.PID_Torque.Init(0.f, 0.0f, 0.0f, 0.0f, Motor_Yaw.Get_Output_Max(), Motor_Yaw.Get_Output_Max());
 
     Motor_Yaw.SMC_Control.Init(0.005, 85.0, 85.0, 5.0);
@@ -293,7 +303,9 @@ void Class_Gimbal::Init()
     Motor_Yaw.Set_Motor_Parameters(0.016f, 0.0f, 0.0f, 0.0f);
     Motor_Pitch.Set_Motor_Parameters(0.014f, 0.0f, 0.0f, 0.0f);
 
-    Motor_Roll.Init(&hfdcan2, DM_Motor_ID_0x01, DM_Motor_Control_Method_POSITION_OMEGA, PI);
+    Motor_Roll.Init(&hfdcan2, DM_Motor_ID_0x04, DM_Motor_Control_Method_MIT_POSITION, 13.0f);
+    Motor_Roll.Set_MIT_K_P(1.0f); // MIT位置模式刚度, 量程0~500；kp继续下探, 找能稳住且不颤的最小值
+    Motor_Roll.Set_MIT_K_D(0.f); // MIT位置模式阻尼, 量程0~5
     Motor_Roll.Set_Target_Omega(0.0f);
 
     // 2027基类的在线回调按DM_Motor_Control_Status选择使能/失能帧, 该状态默认DISABLE且无人置位,
@@ -390,7 +402,7 @@ void Class_Gimbal::Output()
             // Motor_Yaw.Set_Target_Angle(test_1);
             Motor_Pitch.Set_Target_Angle(Target_Pitch_Angle);
             Motor_Main_Yaw.Set_Target_Angle(Target_Main_Yaw_Angle);
-            Motor_Roll. Set_DM_Motor_Control_Method (DM_Motor_Control_Method_POSITION_OMEGA);
+            Motor_Roll.Set_DM_Motor_Control_Method(DM_Motor_Control_Method_MIT_POSITION);
             Motor_Roll.Set_Target_Angle(ROLL_VERTICAL);
             Motor_Roll.Set_Target_Omega(LOCK_Omega);
 
@@ -427,7 +439,7 @@ void Class_Gimbal::Output()
         else if (Get_Gimbal_Control_Type() == Gimbal_Control_Type_FOLD)
         {
             Motor_Main_Yaw.Set_LK_Motor_Control_Method(LK_Motor_Control_Method_ANGLE);
-            Motor_Roll.Set_DM_Motor_Control_Method(DM_Motor_Control_Method_POSITION_OMEGA);
+            Motor_Roll.Set_DM_Motor_Control_Method(DM_Motor_Control_Method_MIT_POSITION);
             Motor_Pitch.Set_DM_Motor_Control_Alg(DM_PID_Angle);
 
             //折叠时小Yaw不参与折叠动作: 保持进入折叠时的角度, 并清掉上位机残留的速度/加速度前馈
@@ -464,9 +476,11 @@ void Class_Gimbal::Output()
                 //大Yaw沿用Control_Gimbal里摇杆累加的目标, 只做连续性处理
                 Angle_Continuity_Process(&Target_Main_Yaw_Angle, Boardc_BMI.Get_Angle_Yaw());
                 Motor_Main_Yaw.Set_Target_Angle(Target_Main_Yaw_Angle);
-                Motor_Roll.Set_Target_Angle(Target_Roll_Angle);
+                //MIT位置环直接跟随目标角, 一步跳到折叠位会瞬间甩过去; 用斜坡慢慢挪
+                //dt=1ms, 0.001 rad/ms ≈ 1 rad/s(约57°/s), 想更慢就调小这个值
+                Motor_Roll.Slew_To_Target_Angle(Target_Roll_Angle, 0.005f);
                 Motor_Pitch.Set_Target_Angle(5.50486765f);
-                Motor_Roll.Set_Target_Omega(5.0f);
+                Motor_Roll.Set_Target_Omega(0.0f);
             }
         }
         else if ((Get_Gimbal_Control_Type() == Gimbal_Control_Type_MINIPC) && (MiniPC->Get_MiniPC_Status() != MiniPC_Status_DISABLE))
@@ -728,6 +742,13 @@ void Class_Gimbal::Gimbal_Disable()
  */
 void Class_Gimbal::TIM_Calculate_PeriodElapsedCallback()
 {
+    if (Get_Gimbal_Control_Type() == Gimbal_Control_Type_FOLD)
+    {
+        Motor_Yaw.PID_Omega.Init(1000.0f, 500.0f, 0.0f, 0.0f, Motor_Yaw.Get_Output_Max(), Motor_Yaw.Get_Output_Max());
+    }
+    else{
+        Motor_Yaw.PID_Omega.Init(4000.0f, 500.0f, 0.0f, 0.0f, Motor_Yaw.Get_Output_Max(), Motor_Yaw.Get_Output_Max());
+    }
     External_IMU_Gyro_Yaw.Set_Now(External_IMU.Get_Gyro_Yaw());
     External_IMU_Gyro_Yaw.Recv_Adjust_PeriodElapsedCallback();              //滤除由于大Yaw转动带来的联动噪声
     External_IMU_Gyro_Pitch.Set_Now(External_IMU.Get_Gyro_Pitch());
