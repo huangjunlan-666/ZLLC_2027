@@ -336,6 +336,12 @@ void Class_Gimbal::Output()
     static float pre_yaw_angle = 0.0f, pre_pitch_angle = 0.0f, pre_main_yaw_angle = 0.0f, pre_roll_angle = 0.0f;
     static uint8_t main_yaw_aligned = 0;
     static uint8_t fold_step = 0;
+
+    if (Gimbal_Control_Type != Gimbal_Control_Type_MINIPC)
+    {
+        Vision_Yaw_Aligned = 0;         // 退出自瞄后清除, 下次进入重新对齐
+    }
+
     // unfold_pending 是 Class_Gimbal 的成员变量, 由 ita_chariot 在 Fold_Cmd==0 退出 FOLD 时置 1
 
     if (Gimbal_Control_Type == Gimbal_Control_Type_DISABLE)
@@ -358,7 +364,7 @@ void Class_Gimbal::Output()
             Motor_Roll.Set_Target_Angle(ROLL_VERTICAL);
             Motor_Pitch.Set_Target_Angle(0.0f);
             Motor_Yaw.Set_DJI_Motor_Control_Method(DJI_Motor_Control_Method_ANGLE);
-            Motor_Yaw.Set_Target_Angle(-15.0f);
+            Motor_Yaw.Set_Target_Angle(YAW_MOUNT_OFFSET);
             Motor_Yaw.Set_Transform_Target_Vel(0.0f);
             Motor_Yaw.Set_Transform_Target_Acc(0.0f);
             Motor_Pitch.Set_Transform_Target_Vel(0.0f);
@@ -398,7 +404,7 @@ void Class_Gimbal::Output()
             Math_Constrain(&Target_Roll_Angle, Min_Roll_Angle, Max_Roll_Angle);
 
             // 设置目标角度    Motor_Yaw的角度是以偏置零点为原点，改Encoder_offset实现校准
-            Motor_Yaw.Set_Target_Angle(Target_Yaw_Angle - 15.0f);                        //可能可以加前馈
+            Motor_Yaw.Set_Target_Angle(Target_Yaw_Angle + YAW_MOUNT_OFFSET);                        //可能可以加前馈
             // Motor_Yaw.Set_Target_Angle(test_1);
             Motor_Pitch.Set_Target_Angle(Target_Pitch_Angle);
             Motor_Main_Yaw.Set_Target_Angle(Target_Main_Yaw_Angle);
@@ -448,7 +454,7 @@ void Class_Gimbal::Output()
             Motor_Yaw.Set_Transform_Target_Acc(0.0f);
             Target_Yaw_Angle = tmp_Target_Angle;
             Angle_Continuity_Process(&Target_Yaw_Angle, Motor_Yaw.Get_Zero_Offset_Angle());
-            Motor_Yaw.Set_Target_Angle(Target_Yaw_Angle - 15.0f);
+            Motor_Yaw.Set_Target_Angle(Target_Yaw_Angle + YAW_MOUNT_OFFSET);
 
             //上位机折叠指令: 先让大Yaw回到车体正前方, 到位后再低头
             if((MiniPC->Get_Gimbal_Fold_Cmd() == 1) && (fold_step == 0))
@@ -517,7 +523,7 @@ void Class_Gimbal::Output()
                 Angle_Continuity_Process(&Target_Yaw_Angle, Motor_Yaw.Get_Zero_Offset_Angle());
                 Angle_Continuity_Process(&Target_Main_Yaw_Angle, Boardc_BMI.Get_Angle_Yaw());
 
-                Motor_Yaw.Set_Target_Angle(Target_Yaw_Angle-15.0f);                       //可能可以加前馈
+                Motor_Yaw.Set_Target_Angle(Target_Yaw_Angle+YAW_MOUNT_OFFSET);                       //可能可以加前馈
                 Motor_Pitch.Set_Target_Angle(Target_Pitch_Angle);
                 Motor_Main_Yaw.Set_Target_Angle(Target_Main_Yaw_Angle);
 
@@ -589,7 +595,16 @@ void Class_Gimbal::Output()
                     }
                     else
                     {
-                    Target_Yaw_Angle = MiniPC_Target_Yaw - Motor_Main_Yaw.Get_Transform_Angle();
+                    if (Vision_Yaw_Aligned == 0)
+                    {
+                        /* 切换瞬间对齐: 以当前炮管实际指向为基准, 使自瞄接管时目标角等于当前角, 不跳变
+                           前提: 切入自瞄(或目标首次出现)时炮管已大致指向目标;
+                           若先开自瞄再出目标, 退出自瞄重新进入一次即可重新对齐 */
+                        Vision_Yaw_Align_Offset = MiniPC_Target_Yaw - Motor_Main_Yaw.Get_Transform_Angle()
+                                                  - (Motor_Yaw.Get_Zero_Offset_Angle() - YAW_MOUNT_OFFSET);
+                        Vision_Yaw_Aligned = 1;
+                    }
+                    Target_Yaw_Angle = MiniPC_Target_Yaw - Motor_Main_Yaw.Get_Transform_Angle() - Vision_Yaw_Align_Offset;
                     }
                     Target_Pitch_Angle = MiniPC_Target_Pitch;
                     
@@ -603,7 +618,7 @@ void Class_Gimbal::Output()
 
                 Angle_Continuity_Process(&Target_Yaw_Angle, Motor_Yaw.Get_Zero_Offset_Angle());
 
-                Motor_Yaw.Set_Target_Angle(Target_Yaw_Angle-15.0f);
+                Motor_Yaw.Set_Target_Angle(Target_Yaw_Angle + YAW_MOUNT_OFFSET);
                 Motor_Pitch.Set_Target_Angle(Target_Pitch_Angle);
 
                 Motor_Yaw.Set_Transform_Target_Vel(MiniPC->Get_yaw_vel() / 57.3f);
@@ -657,7 +672,7 @@ void Class_Gimbal::Output()
                 Angle_Continuity_Process(&Target_Yaw_Angle, Motor_Yaw.Get_Zero_Offset_Angle());
                 Math_Constrain(&Target_Yaw_Angle, -LIMIT_YAW_ANGLE, LIMIT_YAW_ANGLE);
                 Math_Constrain(&Target_Pitch_Angle, Min_Pitch_Angle, Max_Pitch_Angle);
-                Motor_Yaw.Set_Target_Angle(Target_Yaw_Angle-15.0f);
+                Motor_Yaw.Set_Target_Angle(Target_Yaw_Angle+YAW_MOUNT_OFFSET);
                 Motor_Pitch.Set_Target_Angle(Target_Pitch_Angle);
                 Motor_Yaw.Set_Transform_Target_Vel(0.0f);
                 Motor_Yaw.Set_Transform_Target_Acc(0.0f);
@@ -685,7 +700,7 @@ void Class_Gimbal::Output()
             Math_Constrain(&Target_Pitch_Angle, Min_Pitch_Angle, Max_Pitch_Angle);
 
             // 设置目标角度
-            Motor_Yaw.Set_Target_Angle(Target_Yaw_Angle-15.0f);
+            Motor_Yaw.Set_Target_Angle(Target_Yaw_Angle+YAW_MOUNT_OFFSET);
             Motor_Pitch.Set_Target_Angle(Target_Pitch_Angle);
             Motor_Main_Yaw.Set_Target_Angle(Target_Main_Yaw_Angle);
 

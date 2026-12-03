@@ -31,6 +31,11 @@
 //Yaw轴的编码器偏移值
 #define YAW_ENCODER_OFFSET  3400
 #define MAIN_YAW_ENCODER_OFFSET 2048
+//小Yaw编码器零点相对炮管轴线的机械偏置(度, 负值), 所有控制分支下发目标角时统一加上
+//实测: 炮管正前时 Now_Angle=300°, 换算 Get_Zero_Offset_Angle = 300+149.41-102.70-360 ≈ -13.3°
+#define YAW_MOUNT_OFFSET (-13.3f)
+//视觉世界角与IMU世界角的零点差(度): 目标在炮管正前时 视觉yaw - IMU yaw ≈ +21°, 自瞄目标需减掉
+#define VISION_YAW_OFFSET (-21.0f)
 //大Yaw遥控回正
  #define MAIN_YAW_ALIGN_ENCODER_ANGLE  (-18.0058655f)
 //编码器角与IMU角旋转方向是否一致: 实测回正时转向反了就改成 -1.0f
@@ -441,6 +446,10 @@ public:
     Class_Filter_Kalman Motor_Yaw_Angle_Filter;
 
     uint8_t unfold_pending = 0;  // Fold_Cmd==0 时由 ita_chariot 置 1, MINIPC 分支第一帧消费, 把三轴拉回正前方
+
+    // 自瞄世界坐标对齐: 进入MINIPC后首次拿到有效目标时记录一次, 消除视觉与IMU的世界零点差
+    float Vision_Yaw_Align_Offset = 0.0f;
+    uint8_t Vision_Yaw_Aligned = 0;
 
     void Init();
 
